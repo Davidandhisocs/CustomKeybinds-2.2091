@@ -280,10 +280,12 @@ struct $modify(EditorUI) {
     bool isTopLevel() {
         if (CCIMEDispatcher::sharedDispatcher()->hasDelegate()) return false;
 
+        #if !defined(GEODE_IS_IOS) && !defined(GEODE_IS_MOBILE)
         if (auto handler = static_cast<CCKeyboardHandler*>(CCKeyboardDispatcher::get()->m_pDelegates->lastObject())) {
             // fix the pointer for comparison
             return static_cast<CCKeyboardDelegate*>(this) == handler->m_pDelegate;
         }
+        #endif
 
         return true;
     }
