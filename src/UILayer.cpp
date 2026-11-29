@@ -108,7 +108,9 @@ struct $modify(PauseLayer) {
 
 struct $modify(UILayer) {
     static void onModify(auto& self) {
+        #ifndef GEODE_IS_IOS
         (void)self.setHookPriority("UILayer::handleKeypress", Priority::Late);
+        #endif
     }
 
     static inline int platformButton() {
@@ -328,10 +330,12 @@ struct $modify(UILayer) {
     }
 
     static inline bool allowKeyDownThrough = false;
+    #ifndef GEODE_IS_IOS
     void handleKeypress(cocos2d::enumKeyCodes key, bool down, double timestamp) {
         if (key == enumKeyCodes::KEY_Escape || allowKeyDownThrough) {
             UILayer::handleKeypress(key, down, timestamp);
             allowKeyDownThrough = false;
         }
     }
+    #endif
 };
