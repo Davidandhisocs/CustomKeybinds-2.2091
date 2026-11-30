@@ -219,7 +219,7 @@ struct $modify(UILayer) {
                 }
                 #ifdef GEODE_IS_IOS
                 if (auto pl = PlayLayer::get(); pl && pl->m_isPracticeMode) {
-                    pl->createCheckpoint();
+                    this->onCreateCheckpoint(nullptr);
                 }
                 #else
                 this->pressKeyFallthrough(KEY_Z, down, timestamp);
@@ -232,7 +232,7 @@ struct $modify(UILayer) {
                 }
                 #ifdef GEODE_IS_IOS
                 if (auto pl = PlayLayer::get(); pl && pl->m_isPracticeMode) {
-                    pl->removeLastCheckpoint();
+                    this->onDeleteCheckpoint(nullptr);
                 }
                 #else
                 this->pressKeyFallthrough(KEY_X, down, timestamp);
