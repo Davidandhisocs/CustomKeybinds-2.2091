@@ -2,24 +2,68 @@ name: Build Geode Mod
 
 on:
   push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
-  ios:
-    name: iOS
-    runs-on: macos-latest
+  build:
+    name: Build (${{ matrix.config.name }})
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: Windows
+            os: windows-latest
+            target: Win64
+          - name: macOS
+            os: macos-latest
+            target: MacOS
+          - name: iOS
+            os: macos-latest
+            target: iOS
+          - name: Android32
+            os: ubuntu-latest
+            target: Android32
+          - name: Android64
+            os: ubuntu-latest
+            target: Android64
     steps:
       - uses: actions/checkout@v4
+
       - name: Build the mod
         id: build
         uses: geode-sdk/build-geode-mod@main
         with:
-          target: iOS
-      - name: Upload artifact
+          target: ${{ matrix.config.target }}
+          combine: true
+
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: custom-keybinds-ios
-          path: |
-            build/*.geode
-            **/*.geode
-          if-no-files-found: error
+          name: ${{ matrix.config.name }}
+          path: ${{ steps.build.outputs.build-output }}
+
+  package:
+    name: Combine Builds
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: builds
+
+      - name: Combine builds
+        id: combine
+        uses: geode-sdk/build-geode-mod/combine@main
+        with:
+          builds-path: builds
+
+      - name: Upload combined .geode
+        uses: actions/upload-artifact@v4
+        with:
+          name: Geode Mod (All Platforms)
+          path: ${{ steps.combine.outputs.build-output }}
