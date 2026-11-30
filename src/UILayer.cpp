@@ -59,7 +59,7 @@ struct $modify(PauseLayer) {
 
                 // Remove any popups (looking at you, confirm exit)
                 CCScene* active = CCDirector::sharedDirector()->getRunningScene();
-                if (auto alert = active->getChildByType<FLAlertLayer>(0)) {
+                if (active && active->getChildByType<FLAlertLayer>(0)) {
                     return ListenerResult::Propagate;
                 }
                 this->onResume(nullptr);
@@ -87,7 +87,7 @@ struct $modify(PauseLayer) {
                 auto ref = Ref(this);
 
                 if (!repeat && down) {
-                    if(PlayLayer::get() && PlayLayer::get()->m_isPracticeMode) {
+                    if (PlayLayer::get() && PlayLayer::get()->m_isPracticeMode) {
                         this->onNormalMode(nullptr);
                     } else {
                         this->onPracticeMode(nullptr);
@@ -118,9 +118,12 @@ struct $modify(UILayer) {
     }
 
     bool isPaused() {
-        return !this->isCurrentPlayLayer()
-            || PlayLayer::get()->getParent()->getChildByType<PauseLayer>(0) != nullptr
-            || PlayLayer::get()->getChildByType<GJDropDownLayer>(0) != nullptr;
+        auto pl = PlayLayer::get();
+        if (!pl || !this->isCurrentPlayLayer()) return true;
+        auto parent = pl->getParent();
+        if (parent && parent->getChildByType<PauseLayer>(0) != nullptr) return true;
+        if (pl->getChildByType<GJDropDownLayer>(0) != nullptr) return true;
+        return false;
     }
 
     bool isEditorPlaytest() {
@@ -130,8 +133,15 @@ struct $modify(UILayer) {
     }
 
     bool isCurrentPlayLayer() {
-        auto playLayer = CCScene::get()->getChildByType<PlayLayer>(0);
-        return playLayer != nullptr && playLayer == PlayLayer::get() && playLayer->getChildByType<UILayer>(0) == this;
+        auto pl = PlayLayer::get();
+        if (!pl) return false;
+        auto scene = CCDirector::sharedDirector()->getRunningScene();
+        if (!scene) return true;
+        auto scenePL = scene->getChildByType<PlayLayer>(0);
+        if (scenePL != nullptr) {
+            return scenePL == pl && pl->getChildByType<UILayer>(0) == this;
+        }
+        return pl->getChildByType<UILayer>(0) == this;
     }
 
     void pressKeyFallthrough(enumKeyCodes key, bool down, double timestamp) {
@@ -146,14 +156,9 @@ struct $modify(UILayer) {
     }
 
     void pressKeyFallthrough(enumKeyCodes key, bool down, bool shift, bool ctrl, bool alt, bool cmd, double timestamp) {
-        // amazing hack
         if (this->isPaused())
             return;
 
-        // enable quick keys - this mildly diverts from vanilla behavior
-        // because some keybinds are only supposed to work with that option enabled
-        // however we do provide our own way to disable them
-        // so requiring them both to be enabled just ended up confusing users
         auto GM = GameManager::sharedState();
         auto quickKeys = GM->getGameVariable("0163");
         GM->setGameVariable("0163", true);
@@ -177,7 +182,6 @@ struct $modify(UILayer) {
 
         dispatcher->updateModifierKeys(oShift, oCtrl, oAlt, oCmd);
 
-        //disable quick keys to restore previous state
         GM->setGameVariable("0163", quickKeys);
     }
 
@@ -185,25 +189,16 @@ struct $modify(UILayer) {
         if (!UILayer::init(layer))
             return false;
 
-        // delay by a single frame
         geode::Loader::get()->queueInMainThread([this, self = Ref(this)] {
+            if (!self->getParent()) return;
 
             this->defineKeybind("jump-p1", [this](bool down, bool repeat, double timestamp) {
                 if (repeat || (this->isPaused() && !this->isEditorPlaytest())) {
                     return ListenerResult::Propagate;
                 }
 
-                // commenting this out might technically be a cheat but ppl are haters
-                /*if ((down && m_p1Jumping) || (!down && !m_p1Jumping)) {
-                    return ListenerResult::Stop;
-                }*/
-
                 GJBaseGameLayer::get()->queueButton(1, down, false, timestamp);
-                if (down) {
-                    m_p1Jumping = true;
-                } else {
-                    m_p1Jumping = false;
-                }
+                m_p1Jumping = down;
                 return ListenerResult::Stop;
             });
             this->defineKeybind("jump-p2", [this](bool down, bool repeat, double timestamp) {
@@ -211,35 +206,37 @@ struct $modify(UILayer) {
                     return ListenerResult::Propagate;
                 }
 
-                // commenting this out might technically be a cheat but ppl are haters
-                /*if ((down && m_p2Jumping) || (!down && !m_p2Jumping)) {
-                    return ListenerResult::Stop;
-                }*/
-
                 GJBaseGameLayer::get()->queueButton(1, down, true, timestamp);
-                if (down) {
-                    m_p2Jumping = true;
-                } else {
-                    m_p2Jumping = false;
-                }
+                m_p2Jumping = down;
                 return ListenerResult::Stop;
             });
 
-            // do not do anything in the editor
             if (!PlayLayer::get()) return;
-            
+
             this->defineKeybind("place-checkpoint", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused()) {
+                if (repeat || !down || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
+                #ifdef GEODE_IS_IOS
+                if (auto pl = PlayLayer::get(); pl && pl->m_isPracticeMode) {
+                    pl->createCheckpoint();
+                }
+                #else
                 this->pressKeyFallthrough(KEY_Z, down, timestamp);
+                #endif
                 return ListenerResult::Stop;
             });
             this->defineKeybind("delete-checkpoint", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused()) {
+                if (repeat || !down || this->isPaused()) {
                     return ListenerResult::Propagate;
                 }
+                #ifdef GEODE_IS_IOS
+                if (auto pl = PlayLayer::get(); pl && pl->m_isPracticeMode) {
+                    pl->removeLastCheckpoint();
+                }
+                #else
                 this->pressKeyFallthrough(KEY_X, down, timestamp);
+                #endif
                 return ListenerResult::Stop;
             });
             this->defineKeybind("pause-level", [this](bool down, bool repeat, double timestamp) {
@@ -293,13 +290,12 @@ struct $modify(UILayer) {
             });
             this->defineKeybind("toggle-hitboxes", [this](bool down, bool repeat, double timestamp) {
                 if (!repeat && down && this->isCurrentPlayLayer() && !this->isPaused()) {
-                    // This assumes you have quick keys on
                     this->pressKeyFallthrough(KEY_P, down, timestamp);
                     return ListenerResult::Stop;
                 }
                 return ListenerResult::Propagate;
             });
-            // display practice mode button keybinds
+
             if (auto menu = this->getChildByID("checkpoint-menu")) {
                 if (auto add = typeinfo_cast<CCMenuItemSpriteExtra*>(menu->getChildByID("add-checkpoint-button"))) {
                     addBindSprites(
@@ -320,7 +316,6 @@ struct $modify(UILayer) {
     }
 
     void defineKeybind(std::string id, CopyableFunction<bool(bool, bool, double)> callback) {
-        // adding the events to playlayer instead
         GJBaseGameLayer::get()->addEventListener(
             KeybindSettingPressedEventV3(Mod::get(), std::move(id)),
             [callback = std::move(callback)](Keybind const& keybind, bool down, bool repeat, double timestamp) {
