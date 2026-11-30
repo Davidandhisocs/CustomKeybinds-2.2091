@@ -16,7 +16,6 @@ struct $modify(EditorPauseLayer) {
         this->addEventListener(
             KeybindSettingPressedEventV3(Mod::get(), "unpause-level"),
             [this](Keybind const& id, bool down, bool repeat, double timestamp) {
-                // fix for spacebar crash on mac (robtop use after free)
                 auto ref = Ref(this);
                 if (!repeat && down) {
                     this->onResume(nullptr);
@@ -48,22 +47,9 @@ struct $modify(EditorUI) {
         if (!EditorUI::init(lel))
             return false;
 
-        Loader::get()->queueInMainThread([this, lel] {
-            // handled in uilayer now
-            /*this->defineKeybind("jump-p1", [lel](bool down, bool repeat, double timestamp) {
-                if (!repeat && lel->m_playbackMode == PlaybackMode::Playing) {
-                    lel->queueButton(platformButton(), down, false, timestamp);
-                    return ListenerResult::Stop;
-                }
-                return ListenerResult::Propagate;
-            });
-            this->defineKeybind("jump-p2", [lel](bool down, bool repeat, double timestamp) {
-                if (!repeat && lel->m_playbackMode == PlaybackMode::Playing) {
-                    lel->queueButton(platformButton(), down, true, timestamp);
-                    return ListenerResult::Stop;
-                }
-                return ListenerResult::Propagate;
-            });*/
+        Loader::get()->queueInMainThread([this, lel, self = Ref(this)] {
+            if (!self->getParent() || !lel) return;
+
             this->defineKeybind("move-left-p1", [lel](bool down, bool repeat, double timestamp) {
                 if (!repeat && lel->m_playbackMode == PlaybackMode::Playing) {
                     lel->queueButton(static_cast<int>(PlayerButton::Left), down, false, timestamp);
@@ -153,12 +139,9 @@ struct $modify(EditorUI) {
                 this->passThroughKeyDown(KEY_Enter, timestamp);
             });
             this->defineKeybind("playback-music", [this](double timestamp) {
-                // RobTop broke this in 2.2, which makes it trigger the playtest keybind
-                // this->passThroughKeyDown(KEY_Enter, KeyboardModifier::Control);
                 EditorUI::onPlayback(nullptr);
             });
             this->defineKeybind("prev-build-tab", [this](bool repeat, double timestamp) {
-                // not passthrough because this is different from vanilla
                 auto t = m_selectedTab - 1;
                 if (t < 0) {
                     t = m_tabsArray->count() - 1;
@@ -166,7 +149,6 @@ struct $modify(EditorUI) {
                 this->selectBuildTab(t);
             });
             this->defineKeybind("next-build-tab", [this](bool repeat, double timestamp) {
-                // not passthrough because this is different from vanilla
                 auto t = m_selectedTab + 1;
                 if (t > static_cast<int>(m_tabsArray->count() - 1)) {
                     t = 0;
@@ -263,7 +245,7 @@ struct $modify(EditorUI) {
                 }
                 return ListenerResult::Propagate;
             });
-         });
+        });
 
         return true;
     }
@@ -276,17 +258,8 @@ struct $modify(EditorUI) {
         return EditorUI::moveObjectCall(p0);
     }
 
-    // popups are frequently in use, and we don't want keybinds to interfere with them
     bool isTopLevel() {
         if (CCIMEDispatcher::sharedDispatcher()->hasDelegate()) return false;
-
-        #if !defined(GEODE_IS_IOS) && !defined(GEODE_IS_MOBILE)
-        if (auto handler = static_cast<CCKeyboardHandler*>(CCKeyboardDispatcher::get()->m_pDelegates->lastObject())) {
-            // fix the pointer for comparison
-            return static_cast<CCKeyboardDelegate*>(this) == handler->m_pDelegate;
-        }
-        #endif
-
         return true;
     }
 
