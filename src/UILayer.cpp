@@ -210,6 +210,34 @@ struct $modify(UILayer) {
                 m_p2Jumping = down;
                 return ListenerResult::Stop;
             });
+            this->defineKeybind("move-left-p1", [this](bool down, bool repeat, double timestamp) {
+                if (repeat || (this->isPaused() && !this->isEditorPlaytest())) {
+                    return ListenerResult::Propagate;
+                }
+                GJBaseGameLayer::get()->queueButton(static_cast<int>(PlayerButton::Left), down, false, timestamp);
+                return ListenerResult::Stop;
+            });
+            this->defineKeybind("move-right-p1", [this](bool down, bool repeat, double timestamp) {
+                if (repeat || (this->isPaused() && !this->isEditorPlaytest())) {
+                    return ListenerResult::Propagate;
+                }
+                GJBaseGameLayer::get()->queueButton(static_cast<int>(PlayerButton::Right), down, false, timestamp);
+                return ListenerResult::Stop;
+            });
+            this->defineKeybind("move-left-p2", [this](bool down, bool repeat, double timestamp) {
+                if (repeat || (this->isPaused() && !this->isEditorPlaytest())) {
+                    return ListenerResult::Propagate;
+                }
+                GJBaseGameLayer::get()->queueButton(static_cast<int>(PlayerButton::Left), down, true, timestamp);
+                return ListenerResult::Stop;
+            });
+            this->defineKeybind("move-right-p2", [this](bool down, bool repeat, double timestamp) {
+                if (repeat || (this->isPaused() && !this->isEditorPlaytest())) {
+                    return ListenerResult::Propagate;
+                }
+                GJBaseGameLayer::get()->queueButton(static_cast<int>(PlayerButton::Right), down, true, timestamp);
+                return ListenerResult::Stop;
+            });
 
             if (!PlayLayer::get()) return;
 
@@ -247,6 +275,15 @@ struct $modify(UILayer) {
                 #endif
                 return ListenerResult::Stop;
             });
+            this->defineKeybind("practice-level", [this](bool down, bool repeat, double timestamp) {
+                if (repeat || !down || this->isPaused()) {
+                    return ListenerResult::Propagate;
+                }
+                if (auto pl = PlayLayer::get()) {
+                    pl->togglePracticeMode(!pl->m_isPracticeMode);
+                }
+                return ListenerResult::Stop;
+            });
             this->defineKeybind("pause-level", [this](bool down, bool repeat, double timestamp) {
                 if (!repeat && down && this->isCurrentPlayLayer() && !this->isPaused()) {
                     PlayLayer::get()->pauseGame(true);
@@ -255,45 +292,29 @@ struct $modify(UILayer) {
                 return ListenerResult::Propagate;
             });
             this->defineKeybind("restart-level", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused() || !this->isCurrentPlayLayer()) {
+                if (repeat || !down || this->isPaused() || !this->isCurrentPlayLayer()) {
                     return ListenerResult::Propagate;
                 }
+                #ifdef GEODE_IS_IOS
+                if (auto pl = PlayLayer::get()) {
+                    pl->resetLevel();
+                }
+                #else
                 this->pressKeyFallthrough(KEY_R, down, false, false, false, false, timestamp);
+                #endif
                 return ListenerResult::Stop;
             });
             this->defineKeybind("full-restart-level", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused() || !this->isCurrentPlayLayer()) {
+                if (repeat || !down || this->isPaused() || !this->isCurrentPlayLayer()) {
                     return ListenerResult::Propagate;
                 }
+                #ifdef GEODE_IS_IOS
+                if (auto pl = PlayLayer::get()) {
+                    pl->resetLevel();
+                }
+                #else
                 this->pressKeyFallthrough(KEY_R, down, false, true, false, false, timestamp);
-                return ListenerResult::Stop;
-            });
-            this->defineKeybind("move-left-p1", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused()) {
-                    return ListenerResult::Propagate;
-                }
-                this->pressKeyFallthrough(KEY_A, down, timestamp);
-                return ListenerResult::Stop;
-            });
-            this->defineKeybind("move-right-p1", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused()) {
-                    return ListenerResult::Propagate;
-                }
-                this->pressKeyFallthrough(KEY_D, down, timestamp);
-                return ListenerResult::Stop;
-            });
-            this->defineKeybind("move-left-p2", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused()) {
-                    return ListenerResult::Propagate;
-                }
-                this->pressKeyFallthrough(KEY_Left, down, timestamp);
-                return ListenerResult::Stop;
-            });
-            this->defineKeybind("move-right-p2", [this](bool down, bool repeat, double timestamp) {
-                if (repeat || this->isPaused()) {
-                    return ListenerResult::Propagate;
-                }
-                this->pressKeyFallthrough(KEY_Right, down, timestamp);
+                #endif
                 return ListenerResult::Stop;
             });
             this->defineKeybind("toggle-hitboxes", [this](bool down, bool repeat, double timestamp) {
